@@ -18,12 +18,12 @@ import org.lwjgl.input.Keyboard;
 import java.util.ArrayList;
 
 public class AutoRefill extends Module {
-	private final ListSetting type = new ListSetting("Mode", 0, new String[]{"Automatic", "Manual", "Both"});
+	private final ListSetting type = new ListSetting("Type", 0, new String[]{"Automatic", "Manual", "Both"});
+	private final KeybindSetting manualBind = new KeybindSetting("Manual Bind", Keyboard.KEY_NONE);
 	private final NumberSetting<Integer> startMinDelay = new NumberSetting<>("Start Min Delay", 30, 0, 400, 1);
 	private final NumberSetting<Integer> startMaxDelay = new NumberSetting<>("Start Max Delay", 40, 0, 400, 1);
 	private final NumberSetting<Integer> refillMinDelay = new NumberSetting<>("Refill Min delay", 5, 0, 400, 1);
 	private final NumberSetting<Integer> refillMaxDelay = new NumberSetting<>("Refill Max delay", 10, 0, 400, 1);
-	private final KeybindSetting manualBind = new KeybindSetting("Manual Bind", Keyboard.KEY_NONE);
 	private final NumberSetting<Integer> startWith = new NumberSetting<>("Start With", 0, 0, 9, 1);
 	private final BooleanSetting randomize = new BooleanSetting("Randomize", false);
 	private final BooleanSetting onlyInInventory = new BooleanSetting("Only In Inventory", true);
@@ -68,14 +68,6 @@ public class AutoRefill extends Module {
 			return;
 		}
 
-		if (onlyInInventory.getValue()) {
-			if (mc.currentScreen == null || !(mc.currentScreen instanceof GuiInventory)) {
-				reset();
-
-				return;
-			}
-		}
-
 		if (autoRecraft.isEnabled() && autoRecraft.start) {
 			reset();
 
@@ -83,7 +75,37 @@ public class AutoRefill extends Module {
 		}
 
 		if (start) {
+			if (onlyInInventory.getValue()) {
+				if (!spoofInventory.getValue()) {
+					if (mc.currentScreen == null || !(mc.currentScreen instanceof GuiInventory)) {
+						reset();
+
+						return;
+					}
+				} else {
+					if (!inventorySpoofed) {
+						reset();
+
+						return;
+					}
+				}
+			}
+
 			if (InventoryUtil.isFull(36, 45)) {
+				if (autoCloseInventory.getValue()) {
+					if (inventorySpoofed) {
+						if (mc.currentScreen == null) {
+							InventoryUtil.closeInventoryPacket();
+
+							inventorySpoofed = false;
+						} else if (mc.currentScreen instanceof GuiInventory) {
+							InventoryUtil.closeInventory();
+						}
+					} else if (mc.currentScreen instanceof GuiInventory) {
+						InventoryUtil.closeInventory();
+					}
+				}
+
 				reset();
 
 				return;
@@ -91,6 +113,7 @@ public class AutoRefill extends Module {
 
 			if (refillTimer.hasTimeReached(refillDelay, true)) {
 				int soupSlot;
+
 				refillDelay = RandomUtils.nextLong(
 						Math.min(refillMinDelay.getValue(), refillMaxDelay.getValue()),
 						Math.max(refillMinDelay.getValue(), refillMaxDelay.getValue())
@@ -102,38 +125,30 @@ public class AutoRefill extends Module {
 					if (!soupSlots.isEmpty()) {
 						soupSlot = soupSlots.get(RandomUtils.nextInt(0, soupSlots.size()));
 					} else {
-						if (autoCloseInventory.getValue()) {
-							if (inventorySpoofed) {
-								InventoryUtil.closeInventoryPacket();
-
-								inventorySpoofed = false;
-							} else if (mc.currentScreen instanceof GuiInventory) {
-								InventoryUtil.closeInventory();
-							}
-						}
-
-						reset();
-
-						return;
+						soupSlot = -1;
 					}
 				} else {
 					soupSlot = InventoryUtil.getFirstSoup(9, 36);
+				}
 
-					if (soupSlot == -1) {
-						if (autoCloseInventory.getValue()) {
-							if (inventorySpoofed) {
+				if (soupSlot == -1) {
+					if (autoCloseInventory.getValue()) {
+						if (inventorySpoofed) {
+							if (!(mc.currentScreen instanceof GuiInventory)) {
 								InventoryUtil.closeInventoryPacket();
 
 								inventorySpoofed = false;
-							} else if (mc.currentScreen instanceof GuiInventory) {
+							} else {
 								InventoryUtil.closeInventory();
 							}
+						} else if (mc.currentScreen instanceof GuiInventory) {
+							InventoryUtil.closeInventory();
 						}
-
-						reset();
-
-						return;
 					}
+
+					reset();
+
+					return;
 				}
 
 				mc.playerController.windowClick(mc.thePlayer.inventoryContainer.windowId, soupSlot, 0, 1, mc.thePlayer);
@@ -141,7 +156,7 @@ public class AutoRefill extends Module {
 		} else {
 			switch (type.getValue()) {
 				case "Automatic":
-					if (InventoryUtil.getSoupAmount(9, 36) > startWith.getValue()) {
+					if (InventoryUtil.getSoupAmount(36, 45) > startWith.getValue()) {
 						return;
 					}
 
@@ -173,7 +188,7 @@ public class AutoRefill extends Module {
 						break;
 					}
 
-					if (InventoryUtil.getSoupAmount(9, 36) > startWith.getValue()) {
+					if (InventoryUtil.getSoupAmount(36, 45) > startWith.getValue()) {
 						return;
 					}
 
@@ -181,27 +196,33 @@ public class AutoRefill extends Module {
 			}
 
 			if (startTimer.hasTimeReached(startDelay, true)) {
-				startDelay = RandomUtils.nextLong(
-						Math.min(startMinDelay.getValue(), startMaxDelay.getValue()),
-						Math.max(startMinDelay.getValue(), startMaxDelay.getValue())
-				);
-				refillDelay = RandomUtils.nextLong(
-						Math.min(startMinDelay.getValue(), startMaxDelay.getValue()),
-						Math.max(startMinDelay.getValue(), startMaxDelay.getValue())
-				);
-				start = true;
-				keyPressed = false;
+				int soupSlot = InventoryUtil.getFirstSoup(9, 36);
 
-				if (autoOpenInventory.getValue()) {
-					if (!(mc.currentScreen instanceof GuiInventory)) {
-						if (spoofInventory.getValue()) {
-							InventoryUtil.openInventoryPacket();
+				if (soupSlot != -1) {
+					if (autoOpenInventory.getValue()) {
+						if (mc.currentScreen == null) {
+							if (spoofInventory.getValue()) {
+								if (!inventorySpoofed) {
+									InventoryUtil.openInventoryPacket();
 
-							inventorySpoofed = true;
-						} else {
-							InventoryUtil.openInventory();
+									inventorySpoofed = true;
+								}
+							} else {
+								InventoryUtil.openInventory();
+							}
 						}
 					}
+
+					startDelay = RandomUtils.nextLong(
+							Math.min(startMinDelay.getValue(), startMaxDelay.getValue()),
+							Math.max(startMinDelay.getValue(), startMaxDelay.getValue())
+					);
+					refillDelay = RandomUtils.nextLong(
+							Math.min(startMinDelay.getValue(), startMaxDelay.getValue()),
+							Math.max(startMinDelay.getValue(), startMaxDelay.getValue())
+					);
+					start = true;
+					keyPressed = false;
 				}
 			}
 		}

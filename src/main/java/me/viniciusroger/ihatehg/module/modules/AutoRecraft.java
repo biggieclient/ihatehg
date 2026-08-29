@@ -3,12 +3,14 @@ package me.viniciusroger.ihatehg.module.modules;
 import io.github.nevalackin.homoBus.Listener;
 import io.github.nevalackin.homoBus.annotations.EventLink;
 import me.viniciusroger.ihatehg.event.events.GameLoopEvent;
+import me.viniciusroger.ihatehg.event.events.RenderTickEvent;
 import me.viniciusroger.ihatehg.module.Module;
 import me.viniciusroger.ihatehg.setting.settings.BooleanSetting;
 import me.viniciusroger.ihatehg.setting.settings.KeybindSetting;
 import me.viniciusroger.ihatehg.setting.settings.ListSetting;
 import me.viniciusroger.ihatehg.setting.settings.NumberSetting;
 import me.viniciusroger.ihatehg.util.misc.TimerHelper;
+import me.viniciusroger.ihatehg.util.player.ChatUtil;
 import me.viniciusroger.ihatehg.util.player.InventoryUtil;
 import net.minecraft.block.Block;
 import net.minecraft.client.gui.inventory.GuiInventory;
@@ -76,22 +78,30 @@ public class AutoRecraft extends Module {
 	}
 
 	@EventLink
-	private final Listener<GameLoopEvent> onGameLoop = (event) -> {
+	private final Listener<RenderTickEvent> onRenderTick = (event) -> {
 		if (mc.theWorld == null || mc.thePlayer == null) {
 			reset();
 
 			return;
 		}
 
-		if (onlyInInventory.getValue()) {
-			if (mc.currentScreen == null || !(mc.currentScreen instanceof GuiInventory)) {
-				reset();
-
-				return;
-			}
-		}
-
 		if (start) {
+			if (onlyInInventory.getValue()) {
+				if (!spoofInventory.getValue()) {
+					if (mc.currentScreen == null || !(mc.currentScreen instanceof GuiInventory)) {
+						reset();
+
+						return;
+					}
+				} else {
+					if (!inventorySpoofed) {
+						reset();
+
+						return;
+					}
+				}
+			}
+
 			if (!recraftMap.isEmpty()) {
 				if (mode.getValue().equals("Blatant")) {
 					int offset = 1;
@@ -113,9 +123,13 @@ public class AutoRecraft extends Module {
 
 					if (autoCloseInventory.getValue()) {
 						if (inventorySpoofed) {
-							InventoryUtil.closeInventoryPacket();
+							if (mc.currentScreen == null) {
+								InventoryUtil.closeInventoryPacket();
 
-							inventorySpoofed = false;
+								inventorySpoofed = false;
+							} else if (mc.currentScreen instanceof GuiInventory) {
+								InventoryUtil.closeInventory();
+							}
 						} else if (mc.currentScreen instanceof GuiInventory) {
 							InventoryUtil.closeInventory();
 						}
@@ -177,9 +191,13 @@ public class AutoRecraft extends Module {
 								case 8:
 									if (autoCloseInventory.getValue()) {
 										if (inventorySpoofed) {
-											InventoryUtil.closeInventoryPacket();
+											if (mc.currentScreen == null) {
+												InventoryUtil.closeInventoryPacket();
 
-											inventorySpoofed = false;
+												inventorySpoofed = false;
+											} else if (mc.currentScreen instanceof GuiInventory) {
+												InventoryUtil.closeInventory();
+											}
 										} else if (mc.currentScreen instanceof GuiInventory) {
 											InventoryUtil.closeInventory();
 										}
@@ -254,9 +272,13 @@ public class AutoRecraft extends Module {
 								case 11:
 									if (autoCloseInventory.getValue()) {
 										if (inventorySpoofed) {
-											InventoryUtil.closeInventoryPacket();
+											if (mc.currentScreen == null) {
+												InventoryUtil.closeInventoryPacket();
 
-											inventorySpoofed = false;
+												inventorySpoofed = false;
+											} else if (mc.currentScreen instanceof GuiInventory) {
+												InventoryUtil.closeInventory();
+											}
 										} else if (mc.currentScreen instanceof GuiInventory) {
 											InventoryUtil.closeInventory();
 										}
@@ -270,12 +292,18 @@ public class AutoRecraft extends Module {
 					}
 				}
 			} else {
-				if (inventorySpoofed) {
-					InventoryUtil.closeInventoryPacket();
+				if (autoCloseInventory.getValue()) {
+					if (inventorySpoofed) {
+						if (mc.currentScreen == null) {
+							InventoryUtil.closeInventoryPacket();
 
-					inventorySpoofed = false;
-				} else if (mc.currentScreen instanceof GuiInventory) {
-					InventoryUtil.closeInventory();
+							inventorySpoofed = false;
+						} else if (mc.currentScreen instanceof GuiInventory) {
+							InventoryUtil.closeInventory();
+						}
+					} else if (mc.currentScreen instanceof GuiInventory) {
+						InventoryUtil.closeInventory();
+					}
 				}
 
 				reset();
@@ -335,19 +363,25 @@ public class AutoRecraft extends Module {
 						Math.max(recraftMinDelay.getValue(), recraftMaxDelay.getValue())
 				);
 
-				if (autoOpenInventory.getValue()) {
-					if (!(mc.currentScreen instanceof GuiInventory)) {
-						if (spoofInventory.getValue()) {
-							InventoryUtil.openInventoryPacket();
+				getRecraft();
 
-							inventorySpoofed = true;
-						} else {
-							InventoryUtil.openInventory();
+				if (recraftMap.size() > 1) {
+					ChatUtil.addMessage("teste");
+
+					if (autoOpenInventory.getValue()) {
+						if (mc.currentScreen == null) {
+							if (spoofInventory.getValue()) {
+								if (!inventorySpoofed) {
+									InventoryUtil.openInventoryPacket();
+
+									inventorySpoofed = true;
+								}
+							} else {
+								InventoryUtil.openInventory();
+							}
 						}
 					}
 				}
-
-				getRecraft();
 			}
 		}
 	};
@@ -433,6 +467,10 @@ public class AutoRecraft extends Module {
 
 			return false;
 		});
+
+		if (recraftMap.size() <= 1) {
+			recraftMap.clear();
+		}
 
 		itemSlotMap.clear();
 	}
