@@ -2,7 +2,6 @@ package me.viniciusroger.ihatehg.module.modules;
 
 import io.github.nevalackin.homoBus.Listener;
 import io.github.nevalackin.homoBus.annotations.EventLink;
-import me.viniciusroger.ihatehg.event.events.GameLoopEvent;
 import me.viniciusroger.ihatehg.event.events.RenderTickEvent;
 import me.viniciusroger.ihatehg.module.Module;
 import me.viniciusroger.ihatehg.setting.settings.BooleanSetting;
@@ -10,7 +9,6 @@ import me.viniciusroger.ihatehg.setting.settings.KeybindSetting;
 import me.viniciusroger.ihatehg.setting.settings.ListSetting;
 import me.viniciusroger.ihatehg.setting.settings.NumberSetting;
 import me.viniciusroger.ihatehg.util.misc.TimerHelper;
-import me.viniciusroger.ihatehg.util.player.ChatUtil;
 import me.viniciusroger.ihatehg.util.player.InventoryUtil;
 import net.minecraft.block.Block;
 import net.minecraft.client.gui.inventory.GuiInventory;
@@ -366,8 +364,6 @@ public class AutoRecraft extends Module {
 				getRecraft();
 
 				if (recraftMap.size() > 1) {
-					ChatUtil.addMessage("teste");
-
 					if (autoOpenInventory.getValue()) {
 						if (mc.currentScreen == null) {
 							if (spoofInventory.getValue()) {
